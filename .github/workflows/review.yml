@@ -21,7 +21,7 @@ jobs:
         uses: ./.github/workflows/quality.yml
 
     tests:
-        uses: ./.github/workflows/tests.yml
+        uses: ./.github/workflows/testing.yml
 
     review:
         needs: [quality, tests]
