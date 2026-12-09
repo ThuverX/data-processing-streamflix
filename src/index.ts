@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { errorHandler } from "./api/error-handler";
 import { documentation } from "./api/documentation";
+import scalarConfig from "./scalarConfig";
 
 const app = new Elysia()
 
@@ -15,9 +16,7 @@ const app = new Elysia()
 		openapi({
 			provider: "scalar",
 			path: "/openapi",
-			scalar: {
-				showDeveloperTools: "never",
-			},
+			scalar: scalarConfig,
 			mapJsonSchema: {
 				zod: z.toJSONSchema,
 			},
