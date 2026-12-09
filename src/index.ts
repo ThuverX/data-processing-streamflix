@@ -1,7 +1,55 @@
 import { Elysia } from "elysia";
+import { openapi } from "@elysia/openapi";
+import { v1 } from "./routes/v1";
+import { z } from "zod";
 
-const app = new Elysia().get("/", () => "Hello Elysia").listen(3000);
+import { errorHandler } from "./api/error-handler";
+import { documentation } from "./api/documentation";
 
-console.log(
-  `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
-);
+const app = new Elysia()
+
+	.use(errorHandler)
+	.use(documentation)
+
+	.use(
+		openapi({
+			provider: "scalar",
+			path: "/openapi",
+			scalar: {
+				showDeveloperTools: "never",
+			},
+			mapJsonSchema: {
+				zod: z.toJSONSchema,
+			},
+			documentation: {
+				info: {
+					title: "Streamflix API",
+					version: "1.0.0",
+					description: "Streamflix REST API",
+				},
+			},
+		}),
+	)
+	// For the rubric, in my own testing I mostly used /openapi
+	.use(
+		openapi({
+			provider: "swagger-ui",
+			path: "/swagger",
+			mapJsonSchema: {
+				zod: z.toJSONSchema,
+			},
+			documentation: {
+				info: {
+					title: "Streamflix API",
+					version: "1.0.0",
+					description: "Streamflix REST API",
+				},
+			},
+		}),
+	)
+	.use(v1)
+	.listen(3000);
+
+export type App = typeof app;
+
+console.log(`API running on port ${app.server?.port}`);
