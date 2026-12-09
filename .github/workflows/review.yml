@@ -1,4 +1,4 @@
-name: Claude Code Review
+name: Pull Request Checks
 
 on:
     pull_request:
@@ -17,7 +17,15 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
+    quality:
+        uses: ./.github/workflows/quality.yml
+
+    tests:
+        uses: ./.github/workflows/tests.yml
+
     review:
+        needs: [quality, tests]
+
         name: Claude Review
         runs-on: ubuntu-latest
         timeout-minutes: 15
