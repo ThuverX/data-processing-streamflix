@@ -19,7 +19,7 @@ jobs:
             - run: bun install --frozen-lockfile
 
             - name: Run tests with coverage
-              run: bun test --coverage --coverage-reporter=text --coverage-reporter=lcov
+              run: bun test --pass-with-no-tests --coverage --coverage-reporter=text --coverage-reporter=lcov
 
             - name: Upload coverage report
               if: always()

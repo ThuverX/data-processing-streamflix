@@ -18,7 +18,7 @@ jobs:
             - run: bun run typecheck
 
     lint:
-        name: ESLint
+        name: Oxlint
         runs-on: ubuntu-latest
 
         steps:

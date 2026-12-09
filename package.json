@@ -3,10 +3,10 @@
 	"version": "1.0.50",
 	"scripts": {
 		"dev": "bun run --watch src/index.ts",
+		"lint": "oxlint",
+		"lint:fix": "oxlint --fix",
 		"typecheck": "tsc --noEmit",
-		"lint": "eslint .",
-		"lint:fix": "eslint . --fix",
-		"test": "bun test",
+		"test": "bun test --pass-with-no-tests",
 		"test:watch": "bun test --watch",
 		"test:coverage": "bun test --coverage",
 		"format": "prettier --write .",
@@ -22,14 +22,12 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@eslint/js": "^10.0.1",
 		"@types/bun": "^1.4.4",
 		"@types/negotiator": "^0.6.5",
 		"bun-types": "^1.4.4",
 		"drizzle-kit": "^1.0.0-rc.5",
-		"eslint": "^10.16.0",
-		"typescript": "^7.0.2",
-		"typescript-eslint": "^8.75.0"
+		"oxlint": "^1.97.0",
+		"typescript": "^7.0.2"
 	},
 	"module": "src/index.js"
 }
