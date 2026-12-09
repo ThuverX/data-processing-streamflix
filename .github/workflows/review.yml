@@ -1,0 +1,52 @@
+name: Claude Code Review
+
+on:
+    push:
+        branches-ignore:
+            - main
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    pull-requests: write
+    issues: write
+
+jobs:
+    review:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+
+        steps:
+            - uses: actions/checkout@v6
+              with:
+                  fetch-depth: 0
+
+            - name: Review code
+              id: review
+              uses: anthropics/claude-code-action@v1
+              with:
+                  github_token: ${{ secrets.GITHUB_TOKEN }}
+                  claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+
+                  prompt: |
+                      Review the changes between origin/main and HEAD.
+                      Follow the review criteria in REVIEW.md.
+
+                      Check correctness, security, architecture,
+                      maintainability and missing tests.
+
+                      Do not modify any files.
+
+                      Return PASS if no blocking issues exist.
+                      Otherwise, return FAIL with your findings.
+
+                  claude_args: |
+                      --max-turns 20
+                      --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["PASS","FAIL"]},"summary":{"type":"string"}},"required":["verdict","summary"]}'
+
+            - name: Check verdict
+              env:
+                  REVIEW: ${{ steps.review.outputs.structured_output }}
+              run: |
+                  echo "$REVIEW" | jq .
+                  echo "$REVIEW" | jq -e '.verdict == "PASS"'
