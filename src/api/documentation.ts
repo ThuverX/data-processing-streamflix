@@ -6,9 +6,8 @@ export const documentation = new Elysia({
 	name: "documentation",
 })
 	.mapResponse(({ request, responseValue }) => {
-		console.log("yes");
-		if (new URL(request.url).pathname !== "/swagger/json" && new URL(request.url).pathname !== "/openapi/json")
-			return;
+		const url = new URL(request.url);
+		if (url.pathname !== "/swagger/json" && url.pathname !== "/openapi/json") return;
 
 		const spec = structuredClone(responseValue) as OpenAPIV3.Document;
 
