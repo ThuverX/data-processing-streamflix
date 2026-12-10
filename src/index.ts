@@ -18,7 +18,17 @@ const app = new Elysia()
 			path: "/openapi",
 			scalar: scalarConfig,
 			mapJsonSchema: {
-				zod: z.toJSONSchema,
+				zod: (schema: any) =>
+					// fixes zod not wanting to turn dates into json strings
+					z.toJSONSchema(schema, {
+						unrepresentable: "any",
+						override: ({ zodSchema, jsonSchema }) => {
+							if (zodSchema._zod.def.type === "date") {
+								jsonSchema.type = "string";
+								jsonSchema.format = "date-time";
+							}
+						},
+					}),
 			},
 			documentation: {
 				info: {

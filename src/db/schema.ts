@@ -72,6 +72,7 @@ export const episodes = pgTable("episodes", {
 		.references(() => content.id),
 	episode_number: integer().notNull().default(1),
 	season_number: varchar().notNull().default("1"),
+	deletedAt: timestamp(),
 });
 
 export const relations = defineRelations({ users, profiles, genre, content, episodes, contentQuality }, (r) => ({

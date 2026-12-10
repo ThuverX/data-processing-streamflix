@@ -1,13 +1,25 @@
 import { Elysia } from "elysia";
-import type { PgTable } from "drizzle-orm/pg-core";
-import { getTableName } from "drizzle-orm";
+import type { PgTable, PgUUID, PgColumn, PgUpdateSetSource, PgInsertValue } from "drizzle-orm/pg-core";
+import { eq, getTableName, sql, InferSelectModel } from "drizzle-orm";
 import { createSelectSchema, createInsertSchema, createUpdateSchema } from "drizzle-orm/zod";
-import { successSchema, errorSchema, success } from "./response";
+import { successSchema, errorSchema, success, asyncResult as asyncResult, failure } from "./response";
 import { z } from "zod";
+import { db, first, validateForeignKeys } from "../db";
+
+export type IdentifiableResource = PgTable & {
+	id: PgUUID;
+	// this fixed an issue where PgTimestamp is coerced to a PgColumn
+	deletedAt: PgColumn & {
+		_: {
+			data: Date;
+			dataType: "object date";
+		};
+	};
+};
 
 export type RouteLogic = "deny" | "allow" | (() => boolean | Promise<boolean>);
 
-export interface CrudOptions<T extends PgTable, P extends string> {
+export interface CrudOptions<T extends IdentifiableResource, P extends string> {
 	name?: P;
 	table: T;
 	tags?: string[];
@@ -29,7 +41,12 @@ const validationResponses = {
 	422: errorSchema,
 } as const;
 
-export function crud<T extends PgTable, const P extends string>({ name, table, tags, logic = {} }: CrudOptions<T, P>) {
+export function crud<T extends IdentifiableResource, const P extends string>({
+	name,
+	table,
+	tags,
+	logic = {},
+}: CrudOptions<T, P>) {
 	const resource = (name ?? getTableName(table)).replace(/^\/+|\/+$/g, "");
 
 	const path = `/${resource}`;
@@ -38,18 +55,46 @@ export function crud<T extends PgTable, const P extends string>({ name, table, t
 	const app = new Elysia({ prefix: path });
 
 	const selectSchema = createSelectSchema(table);
-	const insertSchema = createInsertSchema(table);
-	const updateSchema = createUpdateSchema(table).refine((data) => Object.keys(data).length > 0, {
-		message: "At least one field must be provided.",
+	// TODO: this sucks to have duplicated, but the types are annoying
+	const insertSchema = createInsertSchema(table).superRefine(async (data, ctx) => {
+		const errors = await validateForeignKeys(table, data);
+
+		for (const [field, messages] of Object.entries(errors)) {
+			for (const message of messages) {
+				ctx.addIssue({
+					code: "custom",
+					path: [field],
+					message,
+				});
+			}
+		}
 	});
+	const updateSchema = createUpdateSchema(table)
+		.superRefine(async (data, ctx) => {
+			const errors = await validateForeignKeys(table, data);
+
+			for (const [field, messages] of Object.entries(errors)) {
+				for (const message of messages) {
+					ctx.addIssue({
+						code: "custom",
+						path: [field],
+						message,
+					});
+				}
+			}
+		})
+		.refine((data) => Object.keys(data).length > 0, {
+			message: "At least one field must be provided.",
+		});
 	const paramsSchema = z.object({
 		id: z.uuidv4(),
 	});
 
 	if (logic.read !== "deny") {
-		app.get("/", () => success([]), {
+		app.get("/", (ctx) => asyncResult(db.select().from(table)), {
 			response: {
 				200: successSchema(z.array(selectSchema)),
+				404: errorSchema,
 				...commonResponses,
 			},
 			detail: {
@@ -58,7 +103,7 @@ export function crud<T extends PgTable, const P extends string>({ name, table, t
 			},
 		});
 
-		app.get("/:id", () => {}, {
+		app.get("/:id", (ctx) => asyncResult(db.select().from(table).where(eq(table.id, ctx.params.id)).then(first)), {
 			params: paramsSchema,
 			response: {
 				200: successSchema(selectSchema),
@@ -73,53 +118,93 @@ export function crud<T extends PgTable, const P extends string>({ name, table, t
 	}
 
 	if (logic.create !== "deny") {
-		app.post("/", () => {}, {
-			body: insertSchema,
-			response: {
-				201: successSchema(selectSchema),
-				400: errorSchema,
-				409: errorSchema,
-				...validationResponses,
+		app.post(
+			"/",
+			(ctx) =>
+				(
+					db
+						.insert(table)
+						.values(ctx.body as PgInsertValue<T>)
+						.returning() as Promise<InferSelectModel<T>[]>
+				).then(first),
+			{
+				body: insertSchema,
+				response: {
+					201: successSchema(selectSchema),
+					400: errorSchema,
+					409: errorSchema,
+					...validationResponses,
+				},
+				detail: {
+					summary: "Create",
+					tags: routeTags,
+				},
 			},
-			detail: {
-				summary: "Create",
-				tags: routeTags,
-			},
-		});
+		);
 	}
 
 	if (logic.update !== "deny") {
-		app.patch("/:id", () => {}, {
-			params: paramsSchema,
-			body: updateSchema,
-			response: {
-				200: successSchema(selectSchema),
-				400: errorSchema,
-				404: errorSchema,
-				409: errorSchema,
-				...validationResponses,
+		app.patch(
+			"/:id",
+			(ctx) =>
+				asyncResult(
+					(
+						db.update(table).set(ctx.body).where(eq(table.id, ctx.params.id)).returning() as Promise<
+							InferSelectModel<T>[]
+						>
+					).then(first),
+				),
+			{
+				params: paramsSchema,
+				body: updateSchema,
+				response: {
+					200: successSchema(selectSchema),
+					400: errorSchema,
+					404: errorSchema,
+					409: errorSchema,
+					...validationResponses,
+				},
+				detail: {
+					summary: "Update",
+					tags: routeTags,
+				},
 			},
-			detail: {
-				summary: "Update",
-				tags: routeTags,
-			},
-		});
+		);
 	}
 
 	if (logic.delete !== "deny") {
-		app.delete("/:id", () => {}, {
-			params: paramsSchema,
-			response: {
-				200: successSchema(paramsSchema),
-				404: errorSchema,
-				409: errorSchema,
-				...validationResponses,
+		app.delete(
+			"/:id",
+			async (ctx) => {
+				const returnValue = await db
+					.update(table)
+					.set({
+						deletedAt: sql`NOW()`,
+					} as PgUpdateSetSource<T>)
+					.where(eq(table.id, ctx.params.id))
+					.returning({ id: table.id })
+					.then(first);
+
+				return returnValue
+					? success({ id: returnValue.id as z.output<z.ZodUUID> })
+					: failure("VALIDATION_ERROR", "Request validation failed.", {
+							id: ["Invalid UUID"],
+						});
 			},
-			detail: {
-				summary: "Delete",
-				tags: routeTags,
+			{
+				params: paramsSchema,
+				response: {
+					200: successSchema(paramsSchema),
+					404: errorSchema,
+					409: errorSchema,
+					...validationResponses,
+				},
+				detail: {
+					summary: "Delete",
+					tags: routeTags,
+				},
 			},
-		});
+		);
 	}
 
 	return app;
