@@ -7,6 +7,18 @@ import { errorHandler } from "./api/error-handler";
 import { documentation } from "./api/documentation";
 import scalarConfig from "./scalarConfig";
 
+const jsonToSchema = (schema: any) =>
+	// fixes zod not wanting to turn dates into json strings
+	z.toJSONSchema(schema, {
+		unrepresentable: "any",
+		override: ({ zodSchema, jsonSchema }) => {
+			if (zodSchema._zod.def.type === "date") {
+				jsonSchema.type = "string";
+				jsonSchema.format = "date-time";
+			}
+		},
+	});
+
 const app = new Elysia()
 
 	.use(errorHandler)
@@ -18,17 +30,7 @@ const app = new Elysia()
 			path: "/openapi",
 			scalar: scalarConfig,
 			mapJsonSchema: {
-				zod: (schema: any) =>
-					// fixes zod not wanting to turn dates into json strings
-					z.toJSONSchema(schema, {
-						unrepresentable: "any",
-						override: ({ zodSchema, jsonSchema }) => {
-							if (zodSchema._zod.def.type === "date") {
-								jsonSchema.type = "string";
-								jsonSchema.format = "date-time";
-							}
-						},
-					}),
+				zod: jsonToSchema,
 			},
 			documentation: {
 				info: {
@@ -45,7 +47,7 @@ const app = new Elysia()
 			provider: "swagger-ui",
 			path: "/swagger",
 			mapJsonSchema: {
-				zod: z.toJSONSchema,
+				zod: jsonToSchema,
 			},
 			documentation: {
 				info: {
