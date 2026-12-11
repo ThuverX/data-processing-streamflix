@@ -10,7 +10,8 @@
 		"nursery": "off"
 	},
 	"rules": {
-		"no-unused-vars": "warn"
+		"no-unused-vars": "warn",
+		"no-useless-rename": "off"
 	},
 	"ignorePatterns": ["dist/**", "coverage/**"]
 }

@@ -1,4 +1,12 @@
-import { boolean, integer, pgEnum, pgTable, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import {
+	boolean,
+	integer,
+	pgEnum,
+	pgTable,
+	timestamp,
+	uuid,
+	varchar,
+} from "drizzle-orm/pg-core";
 import { defineRelations } from "drizzle-orm";
 
 // This is used to create migrations
@@ -11,6 +19,7 @@ export const users = pgTable("users", {
 	password: varchar().notNull(),
 	role: userRole().notNull().default("USER"),
 	is_verified: boolean().notNull().default(false),
+	deleted_at: timestamp(),
 });
 
 export const esrbRating = pgEnum("esrb_ratings", [
@@ -34,6 +43,7 @@ export const profiles = pgTable("profiles", {
 	user_id: uuid()
 		.notNull()
 		.references(() => users.id),
+	deleted_at: timestamp(),
 });
 
 export const genre = pgTable("genres", {
@@ -72,31 +82,35 @@ export const episodes = pgTable("episodes", {
 		.references(() => content.id),
 	episode_number: integer().notNull().default(1),
 	season_number: varchar().notNull().default("1"),
+	deleted_at: timestamp(),
 });
 
-export const relations = defineRelations({ users, profiles, genre, content, episodes, contentQuality }, (r) => ({
-	profiles: {
-		users: r.one.users({
-			from: r.profiles.user_id,
-			to: r.users.id,
-		}),
-	},
-	content: {
-		genres: r.many.genre({
-			from: r.content.id,
-			to: r.genre.id,
-		}),
-	},
-	episodes: {
-		content: r.one.content({
-			from: r.episodes.content_id,
-			to: r.content.id,
-		}),
-	},
-	contentQuality: {
-		content: r.one.content({
-			from: r.contentQuality.content_id,
-			to: r.content.id,
-		}),
-	},
-}));
+export const relations = defineRelations(
+	{ users, profiles, genre, content, episodes, contentQuality },
+	(r) => ({
+		profiles: {
+			users: r.one.users({
+				from: r.profiles.user_id,
+				to: r.users.id,
+			}),
+		},
+		content: {
+			genres: r.many.genre({
+				from: r.content.id,
+				to: r.genre.id,
+			}),
+		},
+		episodes: {
+			content: r.one.content({
+				from: r.episodes.content_id,
+				to: r.content.id,
+			}),
+		},
+		contentQuality: {
+			content: r.one.content({
+				from: r.contentQuality.content_id,
+				to: r.content.id,
+			}),
+		},
+	}),
+);

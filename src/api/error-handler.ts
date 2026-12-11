@@ -14,15 +14,30 @@ export const errorHandler = new Elysia({
 	if (error instanceof ValidationError && error.status === 422) {
 		const fields: Record<string, string[]> = Object.create(null);
 
-		for (const issue of error.all) {
-			const field = issue.path || "_root";
+		let issues = error.all;
+
+		if (!issues.length) {
+			try {
+				issues = JSON.parse(error.message).errors ?? [];
+			} catch {}
+		}
+
+		for (const issue of issues) {
+			const field =
+				(Array.isArray(issue.path)
+					? issue.path.join(".")
+					: issue.path) || "_root";
 
 			(fields[field] ??= []).push(issue.message);
 		}
 
 		set.status = 422;
 
-		return failure("VALIDATION_ERROR", "Request validation failed.", fields);
+		return failure(
+			"VALIDATION_ERROR",
+			"Request validation failed.",
+			fields,
+		);
 	}
 
 	if (error instanceof NotFoundError) {
