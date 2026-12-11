@@ -11,7 +11,9 @@ try {
 	await seed(db, schema, { count: 100 }).refine(() =>
 		Object.fromEntries(
 			Object.entries(schema)
-				.filter(([_, table]) => is(table, PgTable) && "deletedAt" in table)
+				.filter(
+					([_, table]) => is(table, PgTable) && "deletedAt" in table,
+				)
 				.map(([name]) => [
 					name,
 					{

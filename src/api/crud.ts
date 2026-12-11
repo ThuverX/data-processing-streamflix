@@ -1,8 +1,24 @@
 import { Elysia } from "elysia";
-import type { PgTable, PgUUID, PgColumn, PgUpdateSetSource, PgInsertValue } from "drizzle-orm/pg-core";
+import type {
+	PgTable,
+	PgUUID,
+	PgColumn,
+	PgUpdateSetSource,
+	PgInsertValue,
+} from "drizzle-orm/pg-core";
 import { eq, getTableName, sql, InferSelectModel } from "drizzle-orm";
-import { createSelectSchema, createInsertSchema, createUpdateSchema } from "drizzle-orm/zod";
-import { successSchema, errorSchema, success, asyncResult as asyncResult, failure } from "./response";
+import {
+	createSelectSchema,
+	createInsertSchema,
+	createUpdateSchema,
+} from "drizzle-orm/zod";
+import {
+	successSchema,
+	errorSchema,
+	success,
+	asyncResult as asyncResult,
+	failure,
+} from "./response";
 import { z } from "zod";
 import { db, first, validateForeignKeys } from "../db";
 
@@ -56,19 +72,21 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 
 	const selectSchema = createSelectSchema(table);
 	// TODO: this sucks to have duplicated, but the types are annoying
-	const insertSchema = createInsertSchema(table).superRefine(async (data, ctx) => {
-		const errors = await validateForeignKeys(table, data);
+	const insertSchema = createInsertSchema(table).superRefine(
+		async (data, ctx) => {
+			const errors = await validateForeignKeys(table, data);
 
-		for (const [field, messages] of Object.entries(errors)) {
-			for (const message of messages) {
-				ctx.addIssue({
-					code: "custom",
-					path: [field],
-					message,
-				});
+			for (const [field, messages] of Object.entries(errors)) {
+				for (const message of messages) {
+					ctx.addIssue({
+						code: "custom",
+						path: [field],
+						message,
+					});
+				}
 			}
-		}
-	});
+		},
+	);
 	const updateSchema = createUpdateSchema(table)
 		.superRefine(async (data, ctx) => {
 			const errors = await validateForeignKeys(table, data);
@@ -103,18 +121,29 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 			},
 		});
 
-		app.get("/:id", (ctx) => asyncResult(db.select().from(table).where(eq(table.id, ctx.params.id)).then(first)), {
-			params: paramsSchema,
-			response: {
-				200: successSchema(selectSchema),
-				404: errorSchema,
-				...validationResponses,
+		app.get(
+			"/:id",
+			(ctx) =>
+				asyncResult(
+					db
+						.select()
+						.from(table)
+						.where(eq(table.id, ctx.params.id))
+						.then(first),
+				),
+			{
+				params: paramsSchema,
+				response: {
+					200: successSchema(selectSchema),
+					404: errorSchema,
+					...validationResponses,
+				},
+				detail: {
+					summary: "Read",
+					tags: routeTags,
+				},
 			},
-			detail: {
-				summary: "Read",
-				tags: routeTags,
-			},
-		});
+		);
 	}
 
 	if (logic.create !== "deny") {
@@ -149,9 +178,11 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 			(ctx) =>
 				asyncResult(
 					(
-						db.update(table).set(ctx.body).where(eq(table.id, ctx.params.id)).returning() as Promise<
-							InferSelectModel<T>[]
-						>
+						db
+							.update(table)
+							.set(ctx.body)
+							.where(eq(table.id, ctx.params.id))
+							.returning() as Promise<InferSelectModel<T>[]>
 					).then(first),
 				),
 			{
@@ -186,10 +217,16 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 					.then(first);
 
 				return returnValue
-					? success({ id: returnValue.id as z.output<z.ZodUUID> })
-					: failure("VALIDATION_ERROR", "Request validation failed.", {
-							id: ["Invalid UUID"],
-						});
+					? success({
+							id: returnValue.id as z.output<z.ZodUUID>,
+						})
+					: failure(
+							"VALIDATION_ERROR",
+							"Request validation failed.",
+							{
+								id: ["Invalid UUID"],
+							},
+						);
 			},
 			{
 				params: paramsSchema,

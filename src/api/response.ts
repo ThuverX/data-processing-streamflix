@@ -37,7 +37,11 @@ export async function asyncResult<T>(promise: PromiseLike<unknown>) {
 	return success(data as T);
 }
 
-export function failure(code: string, message: string, fields?: Record<string, string[]>): ErrorResponse {
+export function failure(
+	code: string,
+	message: string,
+	fields?: Record<string, string[]>,
+): ErrorResponse {
 	return {
 		success: false,
 		error: {

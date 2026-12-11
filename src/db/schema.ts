@@ -1,4 +1,12 @@
-import { boolean, integer, pgEnum, pgTable, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
+import {
+	boolean,
+	integer,
+	pgEnum,
+	pgTable,
+	timestamp,
+	uuid,
+	varchar,
+} from "drizzle-orm/pg-core";
 import { defineRelations } from "drizzle-orm";
 
 // This is used to create migrations
@@ -75,29 +83,32 @@ export const episodes = pgTable("episodes", {
 	deletedAt: timestamp(),
 });
 
-export const relations = defineRelations({ users, profiles, genre, content, episodes, contentQuality }, (r) => ({
-	profiles: {
-		users: r.one.users({
-			from: r.profiles.user_id,
-			to: r.users.id,
-		}),
-	},
-	content: {
-		genres: r.many.genre({
-			from: r.content.id,
-			to: r.genre.id,
-		}),
-	},
-	episodes: {
-		content: r.one.content({
-			from: r.episodes.content_id,
-			to: r.content.id,
-		}),
-	},
-	contentQuality: {
-		content: r.one.content({
-			from: r.contentQuality.content_id,
-			to: r.content.id,
-		}),
-	},
-}));
+export const relations = defineRelations(
+	{ users, profiles, genre, content, episodes, contentQuality },
+	(r) => ({
+		profiles: {
+			users: r.one.users({
+				from: r.profiles.user_id,
+				to: r.users.id,
+			}),
+		},
+		content: {
+			genres: r.many.genre({
+				from: r.content.id,
+				to: r.genre.id,
+			}),
+		},
+		episodes: {
+			content: r.one.content({
+				from: r.episodes.content_id,
+				to: r.content.id,
+			}),
+		},
+		contentQuality: {
+			content: r.one.content({
+				from: r.contentQuality.content_id,
+				to: r.content.id,
+			}),
+		},
+	}),
+);

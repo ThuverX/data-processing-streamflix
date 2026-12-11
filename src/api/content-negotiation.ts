@@ -21,7 +21,10 @@ export function getMediaType(request: Request) {
 }
 
 export function toXml(data: unknown): string {
-	return '<?xml version="1.0" encoding="UTF-8"?>\n' + xml.build({ response: data });
+	return (
+		'<?xml version="1.0" encoding="UTF-8"?>\n' +
+		xml.build({ response: data })
+	);
 }
 
 export const contentNegotiation = new Elysia({
@@ -31,11 +34,19 @@ export const contentNegotiation = new Elysia({
 		set.headers["vary"] = "Accept";
 
 		if (!getMediaType(request)) {
-			throw new ApiError(406, "NOT_ACCEPTABLE", "Supported formats are application/json and application/xml.");
+			throw new ApiError(
+				406,
+				"NOT_ACCEPTABLE",
+				"Supported formats are application/json and application/xml.",
+			);
 		}
 	})
 	.mapResponse(({ request, responseValue, set }) => {
-		if (responseValue === null || typeof responseValue !== "object" || !("success" in responseValue)) {
+		if (
+			responseValue === null ||
+			typeof responseValue !== "object" ||
+			!("success" in responseValue)
+		) {
 			return;
 		}
 

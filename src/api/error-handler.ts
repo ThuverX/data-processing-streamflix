@@ -23,14 +23,21 @@ export const errorHandler = new Elysia({
 		}
 
 		for (const issue of issues) {
-			const field = (Array.isArray(issue.path) ? issue.path.join(".") : issue.path) || "_root";
+			const field =
+				(Array.isArray(issue.path)
+					? issue.path.join(".")
+					: issue.path) || "_root";
 
 			(fields[field] ??= []).push(issue.message);
 		}
 
 		set.status = 422;
 
-		return failure("VALIDATION_ERROR", "Request validation failed.", fields);
+		return failure(
+			"VALIDATION_ERROR",
+			"Request validation failed.",
+			fields,
+		);
 	}
 
 	if (error instanceof NotFoundError) {

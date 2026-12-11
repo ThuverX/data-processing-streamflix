@@ -10,7 +10,10 @@ export function first<T>(rows: readonly T[]): T | undefined {
 import { eq, getColumns } from "drizzle-orm";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 
-export async function validateForeignKeys(table: PgTable, data: Record<string, unknown>) {
+export async function validateForeignKeys(
+	table: PgTable,
+	data: Record<string, unknown>,
+) {
 	const errors: Record<string, string[]> = {};
 	const columns = getColumns(table);
 
@@ -20,11 +23,17 @@ export async function validateForeignKeys(table: PgTable, data: Record<string, u
 		// Only handle single-column foreign keys
 		if (ref.columns.length !== 1) continue;
 
-		const field = Object.keys(columns).find((key) => columns[key] === ref.columns[0]);
+		const field = Object.keys(columns).find(
+			(key) => columns[key] === ref.columns[0],
+		);
 
 		if (!field || data[field] == null) continue;
 
-		const result = await db.select().from(ref.foreignTable).where(eq(ref.foreignColumns[0]!, data[field])).limit(1);
+		const result = await db
+			.select()
+			.from(ref.foreignTable)
+			.where(eq(ref.foreignColumns[0]!, data[field]))
+			.limit(1);
 
 		if (!result.length) {
 			errors[field] = ["Referenced resource does not exist"];
