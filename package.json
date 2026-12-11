@@ -3,6 +3,14 @@
 	"version": "1.0.50",
 	"scripts": {
 		"dev": "bun run --watch src/index.ts",
+		"lint": "oxlint",
+		"lint:fix": "oxlint --fix",
+		"typecheck": "tsc --noEmit",
+		"test": "bun test --pass-with-no-tests",
+		"test:watch": "bun test --watch",
+		"test:coverage": "bun test --coverage",
+		"format": "prettier --write .",
+		"format:check": "prettier --check .",
 		"db:push": "drizzle-kit push",
 		"db:seed": "bun run src/db/seed.ts",
 		"db:reset": "bun run src/db/reset.ts",
@@ -26,7 +34,9 @@
 		"@types/negotiator": "^0.6.5",
 		"bun-types": "^1.4.4",
 		"drizzle-kit": "^1.0.0-rc.6",
-		"drizzle-seed": "^1.0.0-rc.5"
+		"drizzle-seed": "^1.0.0-rc.5",
+		"oxlint": "^1.97.0",
+		"typescript": "^7.0.2"
 	},
 	"module": "src/index.js"
 }
