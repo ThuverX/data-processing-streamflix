@@ -6,7 +6,13 @@ import type {
 	PgUpdateSetSource,
 	PgInsertValue,
 } from "drizzle-orm/pg-core";
-import { eq, getTableName, sql, InferSelectModel } from "drizzle-orm";
+import {
+	eq,
+	getTableName,
+	sql,
+	InferSelectModel,
+	getColumns,
+} from "drizzle-orm";
 import {
 	createSelectSchema,
 	createInsertSchema,
@@ -25,7 +31,7 @@ import { db, first, validateForeignKeys } from "../db";
 export type IdentifiableResource = PgTable & {
 	id: PgUUID;
 	// this fixed an issue where PgTimestamp is coerced to a PgColumn
-	deletedAt: PgColumn & {
+	deleted_at: PgColumn & {
 		_: {
 			data: Date;
 			dataType: "object date";
@@ -35,7 +41,13 @@ export type IdentifiableResource = PgTable & {
 
 export type RouteLogic = "deny" | "allow" | (() => boolean | Promise<boolean>);
 
-export interface CrudOptions<T extends IdentifiableResource, P extends string> {
+type ColumnNames<T extends PgTable> = keyof T["_"]["columns"] & string;
+
+export interface CrudOptions<
+	T extends IdentifiableResource,
+	P extends string,
+	K extends ColumnNames<T>,
+> {
 	name?: P;
 	table: T;
 	tags?: string[];
@@ -45,6 +57,7 @@ export interface CrudOptions<T extends IdentifiableResource, P extends string> {
 		update: RouteLogic;
 		delete: RouteLogic;
 	}>;
+	omit?: K[];
 }
 
 const commonResponses = {
@@ -57,12 +70,11 @@ const validationResponses = {
 	422: errorSchema,
 } as const;
 
-export function crud<T extends IdentifiableResource, const P extends string>({
-	name,
-	table,
-	tags,
-	logic = {},
-}: CrudOptions<T, P>) {
+export function crud<
+	T extends IdentifiableResource,
+	const P extends string,
+	K extends ColumnNames<T>,
+>({ name, table, tags, omit, logic = {} }: CrudOptions<T, P, K>) {
 	const resource = (name ?? getTableName(table)).replace(/^\/+|\/+$/g, "");
 
 	const path = `/${resource}`;
@@ -70,7 +82,18 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 
 	const app = new Elysia({ prefix: path });
 
-	const selectSchema = createSelectSchema(table);
+	const columns = { ...getColumns(table) };
+
+	for (const key of omit ?? []) {
+		delete columns[key];
+	}
+
+	const mask = Object.fromEntries(
+		(omit ?? []).map((key) => [key as unknown, true as const]),
+	);
+
+	const selectSchema = createSelectSchema(table).omit(mask);
+
 	// TODO: this sucks to have duplicated, but the types are annoying
 	const insertSchema = createInsertSchema(table).superRefine(
 		async (data, ctx) => {
@@ -87,6 +110,7 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 			}
 		},
 	);
+
 	const updateSchema = createUpdateSchema(table)
 		.superRefine(async (data, ctx) => {
 			const errors = await validateForeignKeys(table, data);
@@ -109,7 +133,7 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 	});
 
 	if (logic.read !== "deny") {
-		app.get("/", (ctx) => asyncResult(db.select().from(table)), {
+		app.get("/", (ctx) => asyncResult(db.select(columns).from(table)), {
 			response: {
 				200: successSchema(z.array(selectSchema)),
 				404: errorSchema,
@@ -125,11 +149,14 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 			"/:id",
 			(ctx) =>
 				asyncResult(
-					db
-						.select()
-						.from(table)
-						.where(eq(table.id, ctx.params.id))
-						.then(first),
+					(
+						db
+							.select(columns)
+							.from(table)
+							.where(eq(table.id, ctx.params.id)) as Promise<
+							Omit<InferSelectModel<T>, K>[]
+						>
+					).then(first),
 				),
 			{
 				params: paramsSchema,
@@ -154,7 +181,7 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 					db
 						.insert(table)
 						.values(ctx.body as PgInsertValue<T>)
-						.returning() as Promise<InferSelectModel<T>[]>
+						.returning(columns) as Promise<InferSelectModel<T>[]>
 				).then(first),
 			{
 				body: insertSchema,
@@ -182,7 +209,9 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 							.update(table)
 							.set(ctx.body)
 							.where(eq(table.id, ctx.params.id))
-							.returning() as Promise<InferSelectModel<T>[]>
+							.returning(columns) as Promise<
+							InferSelectModel<T>[]
+						>
 					).then(first),
 				),
 			{
@@ -210,7 +239,7 @@ export function crud<T extends IdentifiableResource, const P extends string>({
 				const returnValue = await db
 					.update(table)
 					.set({
-						deletedAt: sql`NOW()`,
+						deleted_at: sql`NOW()`,
 					} as PgUpdateSetSource<T>)
 					.where(eq(table.id, ctx.params.id))
 					.returning({ id: table.id })

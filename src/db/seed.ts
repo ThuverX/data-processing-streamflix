@@ -12,13 +12,13 @@ try {
 		Object.fromEntries(
 			Object.entries(schema)
 				.filter(
-					([_, table]) => is(table, PgTable) && "deletedAt" in table,
+					([_, table]) => is(table, PgTable) && "deleted_at" in table,
 				)
 				.map(([name]) => [
 					name,
 					{
 						columns: {
-							deletedAt: false as const,
+							deleted_at: false as const,
 						},
 					},
 				]),

@@ -19,6 +19,7 @@ export const users = pgTable("users", {
 	password: varchar().notNull(),
 	role: userRole().notNull().default("USER"),
 	is_verified: boolean().notNull().default(false),
+	deleted_at: timestamp(),
 });
 
 export const esrbRating = pgEnum("esrb_ratings", [
@@ -42,6 +43,7 @@ export const profiles = pgTable("profiles", {
 	user_id: uuid()
 		.notNull()
 		.references(() => users.id),
+	deleted_at: timestamp(),
 });
 
 export const genre = pgTable("genres", {
@@ -80,7 +82,7 @@ export const episodes = pgTable("episodes", {
 		.references(() => content.id),
 	episode_number: integer().notNull().default(1),
 	season_number: varchar().notNull().default("1"),
-	deletedAt: timestamp(),
+	deleted_at: timestamp(),
 });
 
 export const relations = defineRelations(
